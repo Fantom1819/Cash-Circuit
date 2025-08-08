@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>CashCircuit Finance</title>
+
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <header class="app-header" role="banner">
+    <div class="brand">
+      <svg width="44" height="44" viewBox="0 0 24 24" aria-hidden="true">
+        <rect width="24" height="24" rx="5" fill="#4cafef"></rect>
+        <path d="M6 15v-6l6-3 6 3v6" stroke="#fff" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <div class="brand-text">
+        <div class="title">CashCircuit Finance </div>
+        <div class="subtitle">Small finance — insights & reporting</div>
+      </div>
+    </div>
+
+    <div class="header-actions" role="group" aria-label="Data actions">
+      <button id="btnBackupJson" class="btn primary" title="Download JSON backup">Backup JSON</button>
+      <button id="btnBackupCsv" class="btn secondary" title="Download transactions CSV">Backup CSV</button>
+      <input id="restoreFile" type="file" accept="application/json" hidden />
+      <button id="btnRestore" class="btn secondary" title="Restore from JSON">Restore JSON</button>
+      <button id="btnClear" class="btn danger" title="Clear all data">Clear All</button>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Main">
+    <button class="tab-btn active" data-tab="dashboard" role="tab" aria-selected="true">Dashboard</button>
+    <button class="tab-btn" data-tab="customers" role="tab">Customers</button>
+    <button class="tab-btn" data-tab="monthly" role="tab">Monthly Insights</button>
+    <button class="tab-btn" data-tab="yearly" role="tab">Yearly Insights</button>
+    <button class="tab-btn" data-tab="risk" role="tab">Risk Indicator</button>
+    <button class="tab-btn" data-tab="settings" role="tab">Settings</button>
+  </nav>
+
+  <main class="container" role="main">
+    <!-- DASHBOARD -->
+    <section id="dashboard" class="tab active" role="tabpanel">
+      <div class="widgets">
+        <div class="widget">
+          <div class="label">Total Distributed</div>
+          <div class="value">₹ <span id="totalDistributed">0.00</span></div>
+        </div>
+        <div class="widget">
+          <div class="label">Total Returned</div>
+          <div class="value">₹ <span id="totalReturned">0.00</span></div>
+        </div>
+        <div class="widget">
+          <div class="label">Total Pending</div>
+          <div class="value">₹ <span id="totalPending">0.00</span></div>
+        </div>
+        <div class="widget">
+          <div class="label">Total Interest Collected</div>
+          <div class="value">₹ <span id="totalInterest">0.00</span></div>
+        </div>
+      </div>
+
+      <div class="layout">
+        <div class="card form-card">
+          <h3>Add Transaction</h3>
+          <form id="transactionForm" aria-label="Add transaction">
+            <label for="payeeInput">Payee</label>
+            <input id="payeeInput" name="payee" type="text" placeholder="Customer name" required />
+
+            <label for="amountInput">Amount (₹)</label>
+            <input id="amountInput" name="amount" type="number" step="0.01" min="0.01" required />
+
+            <label for="typeInput">Type</label>
+            <select id="typeInput" name="type">
+              <option value="loan">Loan (Distributed)</option>
+              <option value="repayment">Repayment (Returned)</option>
+            </select>
+
+            <label for="dateInput">Date</label>
+            <input id="dateInput" name="date" type="date" />
+
+            <div class="form-actions">
+              <button type="submit" class="btn primary">Save</button>
+              <button type="button" id="btnSetToday" class="btn secondary">Set Today</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <h3>Recent Transactions</h3>
+          <div class="table-wrap">
+            <table class="table">
+              <thead>
+                <tr><th>Payee</th><th>Type</th><th>Amount</th><th>Date</th></tr>
+              </thead>
+              <tbody id="txTableBody"></tbody>
+            </table>
+          </div>
+          <div class="download-row">
+            <button id="downloadTxCsv" class="btn">Download CSV</button>
+            <button id="downloadTxJson" class="btn secondary">Download JSON</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CUSTOMERS -->
+    <section id="customers" class="tab" role="tabpanel" aria-hidden="true">
+      <div class="card">
+        <h3>Customers — overview</h3>
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Customer</th><th>Total Loan</th><th>Total Returned</th><th>Pending</th><th>Interest Applied</th><th>Last Transaction</th>
+              </tr>
+            </thead>
+            <tbody id="customersBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- MONTHLY INSIGHTS -->
+    <section id="monthly" class="tab" role="tabpanel" aria-hidden="true">
+      <div class="widgets">
+        <div class="widget">
+          <div class="label">Total Interest (Selected Month)</div>
+          <div class="value">₹ <span id="monthInterest">0.00</span></div>
+        </div>
+
+        <div class="widget">
+          <label for="monthFilter" class="label">Select Month</label>
+          <select id="monthFilter"></select>
+        </div>
+      </div>
+
+      <div class="layout">
+        <div class="card chart-card">
+          <canvas id="monthChart"></canvas>
+        </div>
+
+        <div class="card">
+          <h3>Monthly Aggregated Customers</h3>
+          <div class="table-wrap">
+            <table class="table">
+              <thead>
+                <tr><th>Customer</th><th>Loan</th><th>Repayment</th><th>Interest</th></tr>
+              </thead>
+              <tbody id="monthCustTable"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- YEARLY INSIGHTS -->
+    <section id="yearly" class="tab" role="tabpanel" aria-hidden="true">
+      <div class="widgets">
+        <div class="widget">
+          <div class="label">Total Interest (Selected Year)</div>
+          <div class="value">₹ <span id="yearInterest">0.00</span></div>
+        </div>
+
+        <div class="widget">
+          <label for="yearFilter" class="label">Select Year</label>
+          <select id="yearFilter"></select>
+        </div>
+      </div>
+
+      <div class="layout">
+        <div class="card chart-card">
+          <canvas id="yearChart"></canvas>
+        </div>
+
+        <div class="card">
+          <h3>Yearly Aggregated Customers</h3>
+          <div class="table-wrap">
+            <table class="table">
+              <thead>
+                <tr><th>Customer</th><th>Loan</th><th>Repayment</th><th>Interest</th></tr>
+              </thead>
+              <tbody id="yearCustTable"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RISK INDICATOR -->
+    <section id="risk" class="tab" role="tabpanel" aria-hidden="true">
+      <div class="card">
+        <h3>Risk Indicator (No payment for &gt; configured threshold)</h3>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Customer</th><th>Pending</th><th>Last Payment</th><th>Days Since Payment</th></tr></thead>
+            <tbody id="riskTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section id="settings" class="tab" role="tabpanel" aria-hidden="true">
+      <div class="card settings-card">
+        <h3>Settings</h3>
+
+        <div class="form-row">
+          <label for="interestInput">Interest Rate (% per month)</label>
+          <input id="interestInput" type="number" step="0.01" min="0" />
+        </div>
+
+        <div class="form-row">
+          <label for="overdueInput">Overdue threshold (days)</label>
+          <input id="overdueInput" type="number" min="1" />
+        </div>
+
+        <div class="form-actions">
+          <button id="btnSaveSettings" class="btn primary">Save Settings</button>
+          <button id="btnApplyInterest" class="btn">Apply Interest Now</button>
+        </div>
+
+        <hr />
+
+        <div class="muted">
+          <p>Notes: Backup / Restore / Clear. Interest applies automatically on pending amounts for each full month.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
